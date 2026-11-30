@@ -30,7 +30,14 @@ export async function POST(req: NextRequest) {
     .single()
 
   if (!indicacao) return NextResponse.json({ error: "Indicação não encontrada" }, { status: 404 })
-  if (indicacao.etapa === "fechada") return NextResponse.json({ error: "Indicação já fechada" }, { status: 400 })
+
+  // Verifica se já existe contrato para esta indicação
+  const { data: contratoExistente } = await service
+    .from("contratos")
+    .select("id")
+    .eq("indicacao_id", indicacao_id)
+    .single()
+  if (contratoExistente) return NextResponse.json({ error: "Contrato já cadastrado para esta indicação" }, { status: 400 })
 
   // Busca faixas de repasse do parceiro (ou globais)
   const { data: faixasDB } = await service

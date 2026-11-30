@@ -20,6 +20,7 @@ export function FecharIndicacaoForm({ indicacaoId, clienteNome }: Props) {
   const router = useRouter()
   const [modal, setModal] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
   const [preview, setPreview] = useState<{ percentual: number; repasseTotal: number } | null>(null)
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<FecharIndicacaoInput>({
@@ -38,6 +39,7 @@ export function FecharIndicacaoForm({ indicacaoId, clienteNome }: Props) {
 
   async function onSubmit(data: FecharIndicacaoInput) {
     setLoading(true)
+    setErro(null)
     const res = await fetch("/api/contratos", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -47,6 +49,9 @@ export function FecharIndicacaoForm({ indicacaoId, clienteNome }: Props) {
     if (res.ok) {
       setModal(false)
       router.refresh()
+    } else {
+      const json = await res.json().catch(() => ({}))
+      setErro(json.error ?? "Erro ao registrar contrato. Tente novamente.")
     }
   }
 
@@ -120,6 +125,10 @@ export function FecharIndicacaoForm({ indicacaoId, clienteNome }: Props) {
               {...register("previsao_conclusao")}
             />
           </div>
+
+          {erro && (
+            <p className="text-xs text-danger bg-danger/10 rounded-lg px-3 py-2">{erro}</p>
+          )}
 
           <div className="flex gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setModal(false)} className="flex-1">

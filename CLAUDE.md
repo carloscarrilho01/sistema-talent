@@ -84,3 +84,16 @@ NEXT_PUBLIC_APP_URL=
 ```
 src/__tests__/comissoes.test.ts   # testes de calcularFaixa() — todas as faixas + edge cases
 ```
+
+## Regra de versionamento — OBRIGATÓRIO
+Toda alteração feita no projeto, sem exceção, deve ser commitada e enviada ao repositório remoto imediatamente após a conclusão:
+
+```bash
+git add <arquivos alterados>
+git commit -m "descrição clara do que foi feito"
+git push
+```
+
+- Não acumular múltiplas alterações sem commit
+- Cada correção ou feature deve ter seu próprio commit
+- Repositório remoto: https://github.com/carloscarrilho01/sistema-talent.git (branch master)
