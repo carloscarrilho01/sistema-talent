@@ -64,7 +64,10 @@ export function FecharIndicacaoForm({ indicacaoId, clienteNome }: Props) {
           label="Nº de vagas"
           type="number"
           min={1}
-          {...register("num_vagas", { valueAsNumber: true })}
+          error={errors.num_vagas?.message}
+          {...register("num_vagas", {
+            setValueAs: (v) => (v === "" || v === null || v === undefined) ? undefined : parseInt(v, 10),
+          })}
         />
         <div className="space-y-1.5">
           <label className="block text-xs font-medium text-text-primary">
