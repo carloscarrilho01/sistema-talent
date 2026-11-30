@@ -306,11 +306,11 @@ export default async function DetalheIndicacaoPage({ params }: PageProps) {
 
             {/* Registrar contrato — aparece quando fechada e ainda sem contrato */}
             {indicacao.etapa === "fechada" && !contrato && (
-              <div className="bg-bg-white rounded-2xl border-2 border-accent p-4 space-y-3">
+              <div className="bg-bg-white rounded-2xl border-2 border-accent p-5 space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-text-primary">Registrar contrato</h3>
                   <p className="text-xs text-text-secondary mt-1">
-                    Informe o valor e serviço para gerar as parcelas e os repasses automaticamente.
+                    Preencha abaixo para gerar as parcelas e os repasses automaticamente.
                   </p>
                 </div>
                 <FecharIndicacaoForm
