@@ -36,17 +36,30 @@ export function FecharIndicacaoForm({ indicacaoId, clienteNome }: Props) {
   async function onSubmit(data: FecharIndicacaoInput) {
     setLoading(true)
     setErro(null)
-    const res = await fetch("/api/contratos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ indicacao_id: indicacaoId, ...data }),
-    })
-    setLoading(false)
-    if (res.ok) {
-      router.refresh()
-    } else {
-      const json = await res.json().catch(() => ({}))
-      setErro(json.error ?? "Erro ao registrar contrato. Tente novamente.")
+    try {
+      const res = await fetch("/api/contratos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ indicacao_id: indicacaoId, ...data }),
+      })
+      if (res.ok) {
+        router.push(`/indicacoes/${indicacaoId}`)
+      } else {
+        const json = await res.json().catch(() => ({}))
+        let msg: string
+        if (typeof json.error === "string") {
+          msg = json.error
+        } else if (typeof json.error?.message === "string") {
+          msg = json.error.message
+        } else {
+          msg = JSON.stringify(json.error) || "Erro ao registrar contrato."
+        }
+        setErro(msg)
+      }
+    } catch {
+      setErro("Erro de rede. Verifique sua conexão e tente novamente.")
+    } finally {
+      setLoading(false)
     }
   }
 

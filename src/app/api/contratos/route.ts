@@ -5,6 +5,7 @@ import { fecharIndicacaoSchema } from "@/lib/validacoes"
 import { calcularFaixa, FAIXAS_PADRAO, reaisParaCentavos, dentroJanela } from "@/lib/comissoes"
 
 export async function POST(req: NextRequest) {
+  try {
   const supabase = await createClient()
   const service = createServiceClient()
 
@@ -18,7 +19,11 @@ export async function POST(req: NextRequest) {
   const { indicacao_id, ...formData } = body
 
   const parsed = fecharIndicacaoSchema.safeParse(formData)
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
+  if (!parsed.success) {
+    const fields = parsed.error.flatten().fieldErrors
+    const firstMsg = Object.values(fields).flat()[0] ?? "Dados inválidos"
+    return NextResponse.json({ error: firstMsg }, { status: 400 })
+  }
 
   const { servico, num_vagas, valor_total_reais, data_assinatura, previsao_conclusao } = parsed.data
 
@@ -101,4 +106,11 @@ export async function POST(req: NextRequest) {
   })
 
   return NextResponse.json(contrato, { status: 201 })
+  } catch (err: unknown) {
+    console.error("[POST /api/contratos]", err)
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
 }
