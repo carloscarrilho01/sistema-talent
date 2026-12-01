@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     email: email.trim(),
     options: {
       data: { nome: nome.trim(), perfil: "parceiro" },
-      redirectTo: `${APP_URL}/dashboard`,
+      redirectTo: `${APP_URL}/auth/confirmar`,
     },
   })
 
