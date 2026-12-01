@@ -1,39 +1,31 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { Suspense } from "react"
 
-export default function ConfirmarConvitePage() {
+function ConfirmarConvite() {
   const router = useRouter()
+  const params = useSearchParams()
   const supabase = createClient()
 
-  const [etapa, setEtapa] = useState<"carregando" | "senha" | "erro" | "sucesso">("carregando")
+  const uid = params.get("uid")
+  const exp = params.get("exp")
+  const sig = params.get("sig")
+
+  const [etapa, setEtapa] = useState<"senha" | "erro" | "sucesso">("senha")
   const [senha, setSenha] = useState("")
   const [confirmar, setConfirmar] = useState("")
   const [erro, setErro] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    // Extrai tokens do hash da URL (#access_token=...&refresh_token=...&type=invite)
-    const hash = window.location.hash.substring(1)
-    const params = new URLSearchParams(hash)
-    const accessToken = params.get("access_token")
-    const refreshToken = params.get("refresh_token")
-    const type = params.get("type")
-
-    if (!accessToken || !refreshToken || type !== "invite") {
+    if (!uid || !exp || !sig) {
       setEtapa("erro")
-      return
+      setErro("Link de convite inválido.")
     }
-
-    // Estabelece a sessão do usuário convidado
-    supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
-      .then(({ error }) => {
-        if (error) { setEtapa("erro"); return }
-        setEtapa("senha")
-      })
-  }, [])
+  }, [uid, exp, sig])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -49,9 +41,30 @@ export default function ConfirmarConvitePage() {
     }
 
     setLoading(true)
-    const { error } = await supabase.auth.updateUser({ password: senha })
-    if (error) {
-      setErro(error.message)
+
+    // 1. Valida token e define senha no servidor
+    const res = await fetch("/api/auth/confirmar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid, exp: Number(exp), sig, password: senha }),
+    })
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      setErro(data.error ?? "Erro ao criar senha.")
+      setLoading(false)
+      return
+    }
+
+    // 2. Faz login com as credenciais recém-criadas
+    const { error: loginError } = await supabase.auth.signInWithPassword({
+      email: data.email,
+      password: senha,
+    })
+
+    if (loginError) {
+      setErro("Senha criada, mas houve um erro ao entrar. Faça login manualmente.")
       setLoading(false)
       return
     }
@@ -60,21 +73,13 @@ export default function ConfirmarConvitePage() {
     setTimeout(() => router.push("/dashboard"), 1500)
   }
 
-  if (etapa === "carregando") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-bg-base">
-        <div className="text-sm text-text-muted">Verificando convite…</div>
-      </div>
-    )
-  }
-
   if (etapa === "erro") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-bg-base px-4">
         <div className="bg-bg-white rounded-2xl border border-border p-8 max-w-sm w-full text-center space-y-3">
           <div className="text-sm font-semibold text-danger">Link inválido ou expirado</div>
           <p className="text-sm text-text-secondary">
-            Este link de convite não é mais válido. Peça ao administrador para enviar um novo convite.
+            {erro ?? "Peça ao administrador para enviar um novo convite."}
           </p>
         </div>
       </div>
@@ -95,7 +100,6 @@ export default function ConfirmarConvitePage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg-base px-4">
       <div className="bg-bg-white rounded-2xl border border-border p-8 max-w-sm w-full space-y-6">
-        {/* Header */}
         <div>
           <div className="text-sm font-bold text-text-primary tracking-wide mb-1">talent.rh</div>
           <h1 className="text-lg font-semibold text-text-primary">Criar sua senha</h1>
@@ -130,7 +134,7 @@ export default function ConfirmarConvitePage() {
           </div>
 
           {erro && (
-            <p className="text-xs text-danger bg-danger-bg rounded-lg px-3 py-2">{erro}</p>
+            <p className="text-xs text-danger bg-danger/10 rounded-lg px-3 py-2">{erro}</p>
           )}
 
           <button
@@ -143,5 +147,13 @@ export default function ConfirmarConvitePage() {
         </form>
       </div>
     </div>
+  )
+}
+
+export default function ConfirmarConvitePage() {
+  return (
+    <Suspense>
+      <ConfirmarConvite />
+    </Suspense>
   )
 }
