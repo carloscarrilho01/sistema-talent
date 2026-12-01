@@ -20,42 +20,21 @@ export default async function DashboardPage() {
   const mesAtualLabel = format(new Date(), "MMMM/yyyy", { locale: ptBR })
     .replace(/^\w/, (c) => c.toUpperCase())
 
-  // Contagens de indicações
-  const { count: indicacoesMes } = await supabase
-    .from("indicacoes")
-    .select("*", { count: "exact", head: true })
-    .gte("criado_em", inicioMes.toISOString())
-
-  const { count: emAndamento } = await supabase
-    .from("indicacoes")
-    .select("*", { count: "exact", head: true })
-    .not("etapa", "in", '("perdida","concluida")')
-
-  const { count: fechadas } = await supabase
-    .from("indicacoes")
-    .select("*", { count: "exact", head: true })
-    .in("etapa", ["fechada", "projeto_em_andamento", "concluida"])
-
-  const { count: totalIndicacoes } = await supabase
-    .from("indicacoes")
-    .select("*", { count: "exact", head: true })
-
-  const taxaConversao =
-    totalIndicacoes && fechadas
-      ? Math.round((fechadas / totalIndicacoes) * 100)
-      : 0
-
-  // Valor total contratado
-  const { data: contratos } = await supabase
-    .from("contratos")
-    .select("valor_total")
-
-  const valorContratado = contratos?.reduce((a, c) => a + (c.valor_total ?? 0), 0) ?? 0
-
-  // Repasses
-  const { data: repasses } = await supabase
-    .from("repasses")
-    .select(`
+  const [
+    { count: indicacoesMes },
+    { count: emAndamento },
+    { count: fechadas },
+    { count: totalIndicacoes },
+    { data: contratos },
+    { data: repasses },
+    { data: ultimasIndicacoes },
+  ] = await Promise.all([
+    supabase.from("indicacoes").select("*", { count: "exact", head: true }).gte("criado_em", inicioMes.toISOString()),
+    supabase.from("indicacoes").select("*", { count: "exact", head: true }).not("etapa", "in", '("perdida","concluida")'),
+    supabase.from("indicacoes").select("*", { count: "exact", head: true }).in("etapa", ["fechada", "projeto_em_andamento", "concluida"]),
+    supabase.from("indicacoes").select("*", { count: "exact", head: true }),
+    supabase.from("contratos").select("valor_total"),
+    supabase.from("repasses").select(`
       id, valor, status,
       parcela:parcelas(
         tipo,
@@ -64,20 +43,21 @@ export default async function DashboardPage() {
           faixa_percentual
         )
       )
-    `)
-    .order("criado_em", { ascending: false })
+    `).order("criado_em", { ascending: false }),
+    supabase.from("indicacoes").select(`id, etapa, atualizado_em, cliente:clientes(razao_social)`).order("atualizado_em", { ascending: false }).limit(5),
+  ])
+
+  const taxaConversao =
+    totalIndicacoes && fechadas
+      ? Math.round((fechadas / totalIndicacoes) * 100)
+      : 0
+
+  const valorContratado = contratos?.reduce((a, c) => a + (c.valor_total ?? 0), 0) ?? 0
 
   const repassesLiberado =
     repasses?.filter((r) => r.status === "liberado").reduce((a, r) => a + r.valor, 0) ?? 0
   const repassesPago =
     repasses?.filter((r) => r.status === "pago").reduce((a, r) => a + r.valor, 0) ?? 0
-
-  // Últimas indicações
-  const { data: ultimasIndicacoes } = await supabase
-    .from("indicacoes")
-    .select(`id, etapa, atualizado_em, cliente:clientes(razao_social)`)
-    .order("atualizado_em", { ascending: false })
-    .limit(5)
 
   if (isAdmin) {
     // ─── ADMIN DASHBOARD ────────────────────────────────────────

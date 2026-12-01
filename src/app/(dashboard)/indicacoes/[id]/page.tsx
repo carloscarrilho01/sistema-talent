@@ -24,28 +24,29 @@ export default async function DetalheIndicacaoPage({ params }: PageProps) {
   const usuario = await requireAuth()
   const supabase = await createClient()
 
-  const { data: indicacao } = await supabase
-    .from("indicacoes")
-    .select(`
-      *,
-      cliente:clientes(id, razao_social, cnpj, fim_janela, data_primeiro_contrato),
-      parceiro:parceiros(id, nome, usuario:usuarios(email)),
-      contrato:contratos(
-        id, servico, num_vagas, valor_total, faixa_percentual, repasse_total,
-        dentro_janela, data_assinatura, previsao_conclusao, data_conclusao, status,
-        parcelas(id, tipo, valor, status, recebido_em, repasse:repasses(id, valor, status))
-      )
-    `)
-    .eq("id", id)
-    .single()
+  const [{ data: indicacao }, { data: eventos }] = await Promise.all([
+    supabase
+      .from("indicacoes")
+      .select(`
+        *,
+        cliente:clientes(id, razao_social, cnpj, fim_janela, data_primeiro_contrato),
+        parceiro:parceiros(id, nome, usuario:usuarios(email)),
+        contrato:contratos(
+          id, servico, num_vagas, valor_total, faixa_percentual, repasse_total,
+          dentro_janela, data_assinatura, previsao_conclusao, data_conclusao, status,
+          parcelas(id, tipo, valor, status, recebido_em, repasse:repasses(id, valor, status))
+        )
+      `)
+      .eq("id", id)
+      .single(),
+    supabase
+      .from("eventos")
+      .select("*, autor:usuarios(nome, perfil)")
+      .eq("indicacao_id", id)
+      .order("criado_em", { ascending: true }),
+  ])
 
   if (!indicacao) notFound()
-
-  const { data: eventos } = await supabase
-    .from("eventos")
-    .select("*, autor:usuarios(nome, perfil)")
-    .eq("indicacao_id", id)
-    .order("criado_em", { ascending: true })
 
   const cliente = indicacao.cliente as Record<string, unknown>
   const parceiro = indicacao.parceiro as Record<string, unknown>
