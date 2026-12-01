@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
   // Gera token HMAC assinado válido por 72h (sem OTP do Supabase)
   const exp = Date.now() + 72 * 60 * 60 * 1000
   const sig = makeInviteSig(userId, email.trim(), exp)
-  const inviteUrl = `${APP_URL}/auth/confirmar?uid=${userId}&exp=${exp}&sig=${sig}`
+  const inviteUrl = `${APP_URL}/confirmar?uid=${userId}&exp=${exp}&sig=${sig}`
 
   await enviarEmailConviteParceiro({ nome: nome.trim(), email: email.trim(), inviteUrl })
 
