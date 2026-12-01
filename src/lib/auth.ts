@@ -1,8 +1,9 @@
+import { cache } from "react"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import type { Usuario, Perfil } from "@/types"
 
-export async function getUsuarioAtual(): Promise<Usuario | null> {
+export const getUsuarioAtual = cache(async (): Promise<Usuario | null> => {
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -15,7 +16,7 @@ export async function getUsuarioAtual(): Promise<Usuario | null> {
     .single()
 
   return usuario
-}
+})
 
 export async function requireAuth(): Promise<Usuario> {
   const usuario = await getUsuarioAtual()
