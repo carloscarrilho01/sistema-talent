@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createServiceClient, createClient } from "@/lib/supabase/server"
-import { enviarEmailConviteParceiro } from "@/lib/emails/send"
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://sistema-talent.vercel.app"
 
@@ -28,25 +27,20 @@ export async function POST(req: NextRequest) {
 
   const service = createServiceClient()
 
-  // Gera o link de convite (cria auth.users + retorna URL de aceite)
-  const { data: linkData, error: linkError } = await service.auth.admin.generateLink({
-    type: "invite",
-    email: email.trim(),
-    options: {
-      data: { nome: nome.trim(), perfil: "parceiro" },
-      redirectTo: `${APP_URL}/dashboard`,
-    },
+  // Convida via Supabase Auth (envia email de convite com template do dashboard)
+  const { data: authData, error: authError } = await service.auth.admin.inviteUserByEmail(email.trim(), {
+    data: { nome: nome.trim(), perfil: "parceiro" },
+    redirectTo: `${APP_URL}/dashboard`,
   })
 
-  if (linkError) {
-    if (linkError.message.includes("already been registered")) {
+  if (authError) {
+    if (authError.message.includes("already been registered")) {
       return NextResponse.json({ error: "E-mail já cadastrado no sistema" }, { status: 409 })
     }
-    return NextResponse.json({ error: linkError.message }, { status: 400 })
+    return NextResponse.json({ error: authError.message }, { status: 400 })
   }
 
-  const userId = linkData.user.id
-  const inviteUrl = linkData.properties.action_link
+  const userId = authData.user.id
 
   // Cria registro em public.usuarios
   const { error: usuarioError } = await service
@@ -67,9 +61,6 @@ export async function POST(req: NextRequest) {
   if (parceiroError) {
     return NextResponse.json({ error: parceiroError.message }, { status: 500 })
   }
-
-  // Envia email de convite via Resend com template personalizado
-  await enviarEmailConviteParceiro({ nome: nome.trim(), email: email.trim(), inviteUrl })
 
   return NextResponse.json(parceiro, { status: 201 })
 }
