@@ -23,6 +23,7 @@ export function MobileNav({ usuario }: { usuario: Usuario }) {
           <Link
             key={item.href}
             href={item.href}
+            prefetch={true}
             className={`flex-1 flex flex-col items-center gap-1 py-3 text-[11px] font-medium transition-colors ${
               isActive ? "text-accent" : "text-text-muted"
             }`}

@@ -54,6 +54,7 @@ export function Sidebar({ usuario }: { usuario: Usuario }) {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               className={`flex items-center px-3 py-2 rounded-lg text-sm transition-colors ${
                 isActive
                   ? "bg-sidebar-active text-white font-medium"
