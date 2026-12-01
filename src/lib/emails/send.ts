@@ -1,23 +1,46 @@
 import { Resend } from "resend"
 import { render } from "@react-email/render"
+import * as nodemailer from "nodemailer"
 import React from "react"
 
-const FROM = "Portal talent.rh <parceiros@talent.rh>"
+const FROM_RESEND = "Portal talent.rh <parceiros@talent.rh>"
+const FROM_GMAIL  = `Portal talent.rh <${process.env.GMAIL_USER}>`
 
 function getResend(): Resend | null {
   if (!process.env.RESEND_API_KEY) return null
   return new Resend(process.env.RESEND_API_KEY)
 }
 
+function getGmail(): nodemailer.Transporter<nodemailer.SentMessageInfo> | null {
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) return null
+  return nodemailer.createTransport({
+    service: "gmail",
+    auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+  })
+}
+
 async function sendEmail(to: string, subject: string, component: React.ReactElement) {
+  const html = await render(component)
+
+  // Tenta Gmail primeiro (não exige domínio verificado)
+  const gmail = getGmail()
+  if (gmail) {
+    try {
+      await gmail.sendMail({ from: FROM_GMAIL, to, subject, html })
+      return
+    } catch (err) {
+      console.error("[email] Erro Gmail:", err)
+    }
+  }
+
+  // Fallback: Resend (exige domínio verificado)
   const resend = getResend()
   if (!resend) {
-    console.warn("[email] RESEND_API_KEY não configurada — e-mail não enviado:", subject)
+    console.warn("[email] Nenhum provedor configurado — e-mail não enviado:", subject)
     return
   }
-  const html = await render(component)
-  const { error } = await resend.emails.send({ from: FROM, to, subject, html })
-  if (error) console.error("[email] Erro ao enviar:", error)
+  const { error } = await resend.emails.send({ from: FROM_RESEND, to, subject, html })
+  if (error) console.error("[email] Erro Resend:", error)
 }
 
 // ─── Helpers de disparo ───────────────────────────────────────────────────────
