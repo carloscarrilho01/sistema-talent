@@ -22,6 +22,7 @@ async function sendEmail(to: string, subject: string, component: React.ReactElem
 
 // ─── Helpers de disparo ───────────────────────────────────────────────────────
 
+import ConviteParceiroEmail from "./ConviteParceiroEmail"
 import NovaIndicacaoEmail from "./NovaIndicacaoEmail"
 import MudancaEtapaEmail from "./MudancaEtapaEmail"
 import ComissaoLiberadaEmail from "./ComissaoLiberadaEmail"
@@ -31,6 +32,18 @@ import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? ""
+
+export async function enviarEmailConviteParceiro(params: {
+  nome: string
+  email: string
+  inviteUrl: string
+}) {
+  await sendEmail(
+    params.email,
+    "Convite para o Portal de Parcerias — talent.rh",
+    React.createElement(ConviteParceiroEmail, { nome: params.nome, inviteUrl: params.inviteUrl })
+  )
+}
 
 export async function enviarEmailNovaIndicacao(params: {
   adminEmail: string
