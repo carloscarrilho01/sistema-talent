@@ -39,6 +39,7 @@ export default async function DashboardPage() {
       parcela:parcelas(
         tipo,
         contrato:contratos(
+          indicacao_id,
           cliente:clientes(razao_social),
           faixa_percentual
         )
@@ -224,108 +225,195 @@ export default async function DashboardPage() {
     )
   }
 
-  // ─── PARCEIRO DASHBOARD (mobile-first) ──────────────────────
-  const totalAReceber = repassesLiberado + (
-    (repasses?.filter((r) => r.status === "previsto").reduce((a, r) => a + r.valor, 0) ?? 0)
-  )
+  // ─── PARCEIRO DASHBOARD (responsivo) ──────────────────────
   const repassesPrevisto =
     repasses?.filter((r) => r.status === "previsto").reduce((a, r) => a + r.valor, 0) ?? 0
+  const totalAReceber = repassesLiberado + repassesPrevisto
+  const totalGanho = totalAReceber + repassesPago
+  const pctRecebido = totalGanho > 0 ? Math.round((repassesPago / totalGanho) * 100) : 0
+
+  // Agrupa repasses por indicação — corrige o bug de repetir o mesmo valor em todas
+  const repassePorIndicacao = new Map<string, { total: number; liberado: number; previsto: number; pago: number }>()
+  for (const r of repasses ?? []) {
+    const parcela = r.parcela as unknown as {
+      contrato: { indicacao_id: string | null } | null
+    } | null
+    const indId = parcela?.contrato?.indicacao_id
+    if (!indId) continue
+    const g = repassePorIndicacao.get(indId) ?? { total: 0, liberado: 0, previsto: 0, pago: 0 }
+    g.total += r.valor
+    if (r.status === "liberado") g.liberado += r.valor
+    else if (r.status === "previsto") g.previsto += r.valor
+    else if (r.status === "pago") g.pago += r.valor
+    repassePorIndicacao.set(indId, g)
+  }
 
   return (
-    <div className="max-w-sm mx-auto px-4 pt-6 pb-20 space-y-5">
+    <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="text-xs text-text-muted">talent.rh · Parcerias</div>
-          <h1 className="text-xl font-bold text-text-primary">
-            Olá, {usuario.nome.split(" ")[0]}
-          </h1>
-        </div>
-      </div>
-
-      {/* Card verde principal */}
-      <div className="bg-accent rounded-2xl p-5 text-white">
-        <div className="text-xs text-white/70 mb-1">Você tem a receber</div>
-        <div className="text-3xl font-bold mb-4">{formatarMoeda(totalAReceber)}</div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="bg-sidebar-active rounded-xl p-3">
-            <div className="text-xs text-white/70 mb-1">Liberado</div>
-            <div className="text-base font-semibold">{formatarMoeda(repassesLiberado)}</div>
-            <div className="text-[11px] text-white/60 mt-0.5">cliente já pagou</div>
-          </div>
-          <div className="bg-sidebar-hover rounded-xl p-3">
-            <div className="text-xs text-white/70 mb-1">Previsto</div>
-            <div className="text-base font-semibold">{formatarMoeda(repassesPrevisto)}</div>
-            <div className="text-[11px] text-white/60 mt-0.5">na conclusão dos projetos</div>
-          </div>
-        </div>
-        <Link href="/extrato" className="mt-4 block text-sm text-white/80 hover:text-white transition-colors">
-          Ver extrato →
-        </Link>
-      </div>
-
-      {/* Stats rápidas */}
-      <div className="grid grid-cols-3 gap-3 text-center">
-        <div>
-          <div className="text-2xl font-bold text-text-primary">{emAndamento ?? 0}</div>
-          <div className="text-xs text-text-muted">em andamento</div>
-        </div>
-        <div>
-          <div className="text-2xl font-bold text-text-primary">{fechadas ?? 0}</div>
-          <div className="text-xs text-text-muted">fechadas</div>
-        </div>
-        <div>
-          <div className="text-xl font-bold text-text-primary">{formatarMoeda(repassesPago)}</div>
-          <div className="text-xs text-text-muted">já recebido</div>
-        </div>
-      </div>
-
-      {/* Suas indicações */}
       <div>
-        <h2 className="text-sm font-semibold text-text-primary mb-3">Suas indicações</h2>
-        <div className="bg-bg-white rounded-xl border border-border divide-y divide-border">
-          {!ultimasIndicacoes?.length ? (
-            <div className="px-4 py-6 text-center text-sm text-text-muted">
-              Nenhuma indicação ainda.
-            </div>
-          ) : (
-            ultimasIndicacoes.slice(0, 4).map((ind) => {
-              const cliente = ind.cliente as unknown as { razao_social: string } | null
-              const repasseInd = repasses?.find(
-                (r) => r.status === "liberado"
-              )
-              return (
-                <Link
-                  key={ind.id}
-                  href={`/indicacoes/${ind.id}`}
-                  className="flex items-center justify-between px-4 py-3 hover:bg-bg-base transition-colors"
-                >
-                  <div>
-                    <div className="text-sm font-medium text-text-primary">
-                      {cliente?.razao_social ?? "—"}
-                    </div>
-                    <EtapaBadge etapa={ind.etapa as EtapaIndicacao} />
-                  </div>
-                  {repasseInd && (
-                    <span className="text-xs font-medium text-amber-text bg-amber-bg px-2 py-0.5 rounded-full whitespace-nowrap">
-                      {formatarMoeda(repasseInd.valor)} liberado
-                    </span>
-                  )}
-                </Link>
-              )
-            })
-          )}
-        </div>
+        <div className="text-xs text-text-muted">talent.rh · Parcerias</div>
+        <h1 className="text-2xl font-bold text-text-primary">
+          Olá, {usuario.nome.split(" ")[0]}
+        </h1>
+        <p className="text-sm text-text-secondary mt-0.5">
+          Aqui está o resumo das suas parcerias e comissões.
+        </p>
       </div>
 
-      {/* Botão indicar */}
-      <Link
-        href="/indicacoes/nova"
-        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold text-amber-text"
-        style={{ backgroundColor: "#c8a24b" }}
-      >
-        + Indicar empresa
-      </Link>
+      <div className="grid gap-5 lg:grid-cols-3 items-start">
+        {/* Coluna principal */}
+        <div className="lg:col-span-2 space-y-5">
+          {/* Card verde principal */}
+          <div className="bg-accent rounded-2xl p-5 md:p-6 text-white">
+            <div className="text-xs text-white/70 mb-1">Você tem a receber</div>
+            <div className="text-3xl md:text-4xl font-bold mb-4">{formatarMoeda(totalAReceber)}</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-sidebar-active rounded-xl p-3">
+                <div className="text-xs text-white/70 mb-1">Liberado</div>
+                <div className="text-lg font-semibold">{formatarMoeda(repassesLiberado)}</div>
+                <div className="text-[11px] text-white/60 mt-0.5">cliente já pagou · pronto pra receber</div>
+              </div>
+              <div className="bg-sidebar-hover rounded-xl p-3">
+                <div className="text-xs text-white/70 mb-1">Previsto</div>
+                <div className="text-lg font-semibold">{formatarMoeda(repassesPrevisto)}</div>
+                <div className="text-[11px] text-white/60 mt-0.5">na conclusão dos projetos</div>
+              </div>
+            </div>
+            {/* Progresso de recebimento */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between text-[11px] text-white/70 mb-1.5">
+                <span>Já recebido: {formatarMoeda(repassesPago)}</span>
+                <span>{pctRecebido}% do total</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
+                <div className="h-full bg-white/80 rounded-full" style={{ width: `${pctRecebido}%` }} />
+              </div>
+            </div>
+            <Link href="/extrato" className="mt-4 inline-block text-sm text-white/80 hover:text-white transition-colors">
+              Ver extrato completo →
+            </Link>
+          </div>
+
+          {/* Stats rápidas */}
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { valor: String(totalIndicacoes ?? 0), label: "indicações", sub: "no total" },
+              { valor: String(fechadas ?? 0), label: "fechadas", sub: `${taxaConversao}% conversão` },
+              { valor: formatarMoeda(repassesPago), label: "já recebido", sub: "pago a você" },
+            ].map((s, i) => (
+              <div key={i} className="bg-bg-white rounded-xl border border-border p-4 text-center">
+                <div className="text-xl md:text-2xl font-bold text-text-primary">{s.valor}</div>
+                <div className="text-xs text-text-muted mt-0.5">{s.label}</div>
+                <div className="text-[11px] text-text-muted/70">{s.sub}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Suas indicações */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold text-text-primary">Suas indicações</h2>
+              <Link href="/indicacoes" className="text-xs text-accent font-medium hover:underline">
+                Ver todas →
+              </Link>
+            </div>
+            <div className="bg-bg-white rounded-xl border border-border divide-y divide-border">
+              {!ultimasIndicacoes?.length ? (
+                <div className="px-4 py-8 text-center text-sm text-text-muted">
+                  Você ainda não fez nenhuma indicação.
+                </div>
+              ) : (
+                ultimasIndicacoes.map((ind) => {
+                  const cliente = ind.cliente as unknown as { razao_social: string } | null
+                  const rep = repassePorIndicacao.get(ind.id)
+                  return (
+                    <Link
+                      key={ind.id}
+                      href={`/indicacoes/${ind.id}`}
+                      className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-bg-base transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-text-primary truncate">
+                          {cliente?.razao_social ?? "—"}
+                        </div>
+                        <div className="mt-1">
+                          <EtapaBadge etapa={ind.etapa as EtapaIndicacao} />
+                        </div>
+                      </div>
+                      {rep && rep.total > 0 && (
+                        <div className="text-right flex-shrink-0">
+                          <div className="text-sm font-semibold text-text-primary">
+                            {formatarMoeda(rep.total)}
+                          </div>
+                          <div className="text-[11px] mt-0.5 space-x-1">
+                            {rep.pago > 0 && (
+                              <span className="text-success">{formatarMoeda(rep.pago)} recebido</span>
+                            )}
+                            {rep.liberado > 0 && (
+                              <span className="text-warning">{formatarMoeda(rep.liberado)} liberado</span>
+                            )}
+                            {rep.previsto > 0 && (
+                              <span className="text-text-muted">{formatarMoeda(rep.previsto)} previsto</span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </Link>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Coluna lateral */}
+        <div className="space-y-5">
+          {/* Próximo recebimento */}
+          <div className="bg-bg-white rounded-xl border border-border p-5">
+            <h2 className="text-sm font-semibold text-text-primary mb-3">Próximo recebimento</h2>
+            {repassesLiberado > 0 ? (
+              <div className="space-y-1">
+                <div className="text-2xl font-bold text-warning">{formatarMoeda(repassesLiberado)}</div>
+                <p className="text-xs text-text-secondary">
+                  Pronto para ser pago — a talent.rh já pode te repassar esse valor.
+                </p>
+              </div>
+            ) : repassesPrevisto > 0 ? (
+              <div className="space-y-1">
+                <div className="text-2xl font-bold text-text-primary">{formatarMoeda(repassesPrevisto)}</div>
+                <p className="text-xs text-text-secondary">
+                  A caminho quando os projetos em andamento forem concluídos.
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-text-muted">
+                Nenhum recebimento pendente. Indique uma empresa para começar a ganhar comissões.
+              </p>
+            )}
+          </div>
+
+          {/* Como funciona */}
+          <div className="bg-bg-base rounded-xl border border-border p-5">
+            <h2 className="text-sm font-semibold text-text-primary mb-2">Como funciona</h2>
+            <ol className="text-xs text-text-secondary space-y-1.5 list-decimal list-inside">
+              <li>Você indica uma empresa.</li>
+              <li>A talent.rh fecha o contrato.</li>
+              <li>Quando o cliente paga, sua comissão é <span className="text-warning font-medium">liberada</span>.</li>
+              <li>A talent.rh te repassa o valor.</li>
+            </ol>
+          </div>
+
+          {/* Botão indicar */}
+          <Link
+            href="/indicacoes/nova"
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+            style={{ backgroundColor: "#c8a24b", color: "#3b2f12" }}
+          >
+            + Indicar empresa
+          </Link>
+        </div>
+      </div>
     </div>
   )
 }
