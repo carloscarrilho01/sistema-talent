@@ -18,7 +18,7 @@ export default async function ExtratoPage() {
           cliente:clientes(razao_social)
         )
       ),
-      pagamento:pagamentos_parceiro(id, data, valor_total, comprovante_url)
+      pagamento:pagamentos_parceiro(id, data, valor_total, comprovante_path)
     `)
     .order("criado_em", { ascending: false })
 
@@ -44,7 +44,7 @@ export default async function ExtratoPage() {
   const normalizados: RepasseNorm[] = (repasses ?? []).flatMap((r) => {
     const parcela = r.parcela as unknown as { tipo: string; recebido_em: string | null; valor_recebido: number | null; contrato: { id: string; servico: string; valor_total: number; faixa_percentual: number; data_assinatura: string; cliente: { razao_social: string } | null } | null } | null
     if (!parcela?.contrato) return []
-    const pg = Array.isArray(r.pagamento) ? r.pagamento[0] : r.pagamento
+    const pg = (Array.isArray(r.pagamento) ? r.pagamento[0] : r.pagamento) as { id: string; data: string; valor_total: number; comprovante_path: string | null } | null
     return [{
       id: r.id,
       valor: r.valor,
@@ -59,7 +59,7 @@ export default async function ExtratoPage() {
         data_assinatura: parcela.contrato.data_assinatura,
         cliente_nome: parcela.contrato.cliente?.razao_social ?? "—",
       },
-      pagamento: pg ? { id: pg.id, data: pg.data, valor_total: pg.valor_total, comprovante_url: pg.comprovante_url } : null,
+      pagamento: pg ? { id: pg.id, data: pg.data, valor_total: pg.valor_total, comprovante_url: pg.comprovante_path } : null,
     }]
   })
 
