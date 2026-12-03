@@ -9,6 +9,7 @@ function makeInviteSig(uid: string, email: string, exp: number): string {
 }
 
 export async function POST(req: NextRequest) {
+  try {
   const { uid, exp, sig, password } = await req.json()
 
   if (!uid || !exp || !sig || !password) {
@@ -50,4 +51,11 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ email: usuario.email })
+  } catch (err: unknown) {
+    console.error("[POST /api/auth/confirmar]", err)
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
 }

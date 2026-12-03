@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { createServiceClient } from "@/lib/supabase/server"
 import type { EtapaIndicacao } from "@/types"
@@ -8,6 +9,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  try {
   const { id } = await params
   const supabase = await createClient()
   const service = createServiceClient()
@@ -112,5 +114,16 @@ export async function PATCH(
     }).catch(console.error)
   }
 
+  revalidatePath("/indicacoes")
+  revalidatePath(`/indicacoes/${id}`)
+  revalidatePath("/dashboard")
+
   return NextResponse.json({ ok: true })
+  } catch (err: unknown) {
+    console.error("[PATCH /api/indicacoes/[id]/etapa]", err)
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
 }

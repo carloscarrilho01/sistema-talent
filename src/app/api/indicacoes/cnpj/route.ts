@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { limparCNPJ } from "@/lib/validacoes"
 
 export async function GET(req: NextRequest) {
+  try {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
@@ -39,4 +40,11 @@ export async function GET(req: NextRequest) {
   })
 
   return NextResponse.json(check)
+  } catch (err: unknown) {
+    console.error("[GET /api/indicacoes/cnpj]", err)
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
 }

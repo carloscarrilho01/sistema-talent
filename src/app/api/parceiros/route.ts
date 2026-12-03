@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import { createServiceClient, createClient } from "@/lib/supabase/server"
 import { enviarEmailConviteParceiro } from "@/lib/emails/send"
 import { createHmac } from "crypto"
@@ -12,6 +13,7 @@ function makeInviteSig(uid: string, email: string, exp: number): string {
 }
 
 export async function POST(req: NextRequest) {
+  try {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
@@ -81,5 +83,14 @@ export async function POST(req: NextRequest) {
 
   await enviarEmailConviteParceiro({ nome: nome.trim(), email: email.trim(), inviteUrl })
 
+  revalidatePath("/configuracoes")
+
   return NextResponse.json(parceiro, { status: 201 })
+  } catch (err: unknown) {
+    console.error("[POST /api/parceiros]", err)
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
 }

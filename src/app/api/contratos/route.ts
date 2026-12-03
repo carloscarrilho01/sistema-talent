@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { createServiceClient } from "@/lib/supabase/server"
 import { fecharIndicacaoSchema } from "@/lib/validacoes"
@@ -104,6 +105,12 @@ export async function POST(req: NextRequest) {
     texto: `Contrato fechado. Valor: R$ ${valor_total_reais.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} · Repasse previsto: ${percentual}%.`,
     metadata: { etapa_nova: "fechada", contrato_id: contrato.id },
   })
+
+  // Atualiza as telas afetadas (contrato gera parcelas e repasses via trigger)
+  revalidatePath("/indicacoes")
+  revalidatePath(`/indicacoes/${indicacao_id}`)
+  revalidatePath("/dashboard")
+  revalidatePath("/extrato")
 
   return NextResponse.json(contrato, { status: 201 })
   } catch (err: unknown) {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import { createServiceClient } from "@/lib/supabase/server"
 import { createClient } from "@/lib/supabase/server"
 import { novaIndicacaoSchema } from "@/lib/validacoes"
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  try {
   const supabase = await createClient()
   const service = createServiceClient()
 
@@ -155,5 +157,16 @@ export async function POST(req: NextRequest) {
     }).catch(console.error)
   }
 
+  // Atualiza listas e painel
+  revalidatePath("/indicacoes")
+  revalidatePath("/dashboard")
+
   return NextResponse.json(indicacao, { status: 201 })
+  } catch (err: unknown) {
+    console.error("[POST /api/indicacoes]", err)
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Erro interno do servidor" },
+      { status: 500 }
+    )
+  }
 }
